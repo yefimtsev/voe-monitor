@@ -1,6 +1,6 @@
 cask "voe-monitor" do
-  version "1.3.0"
-  sha256 "beea47bb5e2208e050655bb536af649642d34baf18de78969c1b3d59c6ba4f10"
+  version "1.3.1"
+  sha256 "06b4d6afabe9b8dda4d072b2194f54ae08a38f91368a805d67632ad09c3099ce"
 
   url "https://github.com/yefimtsev/voe-monitor/releases/download/v#{version}/VOEMonitor.dmg"
   name "VOE Monitor"
