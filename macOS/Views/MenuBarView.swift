@@ -7,6 +7,8 @@ struct MenuBarView: View {
     @State private var showTomorrow = false
     @State private var showSettings = false
     @State private var settingsBounce = 0
+    /// `.window` menubar panels stay alive after closing; a repeating effect would keep rendering unseen.
+    @State private var isVisible = false
 
     // MARK: - Body
 
@@ -24,9 +26,11 @@ struct MenuBarView: View {
         .frame(width: 340)
         .animation(.snappy(duration: 0.25), value: showSettings)
         .onAppear {
+            isVisible = true
             service.refreshCurrentStatus()
             Task { await service.fetchIfStale() }
         }
+        .onDisappear { isVisible = false }
     }
 
     // MARK: - Header
@@ -36,7 +40,7 @@ struct MenuBarView: View {
             HStack(spacing: 12) {
                 Image(systemName: service.currentStatus.symbolName)
                     .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.pulse, options: .repeating, isActive: service.currentStatus == .off)
+                    .symbolEffect(.pulse, options: .repeating, isActive: isVisible && service.currentStatus == .off)
                     .font(.system(size: 28, weight: .medium))
                     .foregroundStyle(service.currentStatus.color)
                     .frame(width: 36, height: 36)
