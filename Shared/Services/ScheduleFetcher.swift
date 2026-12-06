@@ -73,7 +73,7 @@ public struct ScheduleFetcher: Sendable {
         return FetchResult(
             todaySchedule: days.first { calendar.isDate($0.date, inSameDayAs: now) },
             tomorrowSchedule: days.first { calendar.isDate($0.date, inSameDayAs: tomorrowDate) },
-            lastUpdated: Date(timeIntervalSince1970: TimeInterval(response.lastUpdated))
+            lastUpdated: response.lastUpdated
         )
     }
 }
