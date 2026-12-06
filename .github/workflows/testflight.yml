@@ -25,7 +25,7 @@ jobs:
     runs-on: [self-hosted, macOS]
     env:
       # The runner must have exactly this asc version installed (brew install asc).
-      ASC_VERSION: "5.17.1"
+      ASC_VERSION: "7.9.0"
       ASC_APP_ID: ${{ vars.ASC_APP_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
