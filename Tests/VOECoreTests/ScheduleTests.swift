@@ -31,6 +31,24 @@ private let enLocale = Locale(identifier: "en")
         #expect(result.todaySchedule?.slots.count == 24)
     }
 
+    @Test(arguments: [
+        ("2026-11-02T22:00:00.335Z", 0.335),
+        ("2026-11-02T22:00:00Z", 0.0),
+    ])
+    func readsOutageScheduleWithISO8601UpdateTime(timestamp: String, fractionalSeconds: TimeInterval) throws {
+        let json = """
+            {
+              "lastUpdated": "\(timestamp)",
+              "fact": { "data": { "1793656800": { "GPV2.1": { "8": "no" } } } }
+            }
+            """
+        let response = try JSONDecoder().decode(ScheduleResponse.self, from: Data(json.utf8))
+        let result = ScheduleFetcher().parse(response: response, queueId: "2.1", now: kyiv(7, 30))
+
+        #expect(result.timeline.status(at: kyiv(7, 30)) == .off)
+        #expect(result.lastUpdated == todayMidnight.addingTimeInterval(fractionalSeconds))
+    }
+
     @Test func cachedFileAfterMidnightShiftsToday() {
         let result = ScheduleFetcher().parse(response: response, queueId: "2.1", now: kyiv(0, 30, dayOffset: 1))
         #expect(result.todaySchedule?.id == 1_793_743_200)
@@ -69,7 +87,7 @@ private let enLocale = Locale(identifier: "en")
         let fixture = Bundle.module.url(forResource: "Fixtures/schedule-2026-11-03", withExtension: "json")!
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: fixture, to: url)
-        #expect(fetcher.cachedResponse()?.lastUpdated == response.lastUpdated)
+        #expect(fetcher.cachedResponse()?.lastUpdated == Date(timeIntervalSince1970: 1_793_725_099))
     }
 }
 
