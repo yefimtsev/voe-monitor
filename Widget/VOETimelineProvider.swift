@@ -35,24 +35,31 @@ struct VOETimelineProvider: AppIntentTimelineProvider {
 
         let queueName = Queue(id: queueId).displayName
         // The app's last download is in the shared cache, so a failed fetch still shows a schedule.
-        let fetched = try? await fetcher.fetchResponse()
-        guard let response = fetched ?? fetcher.cachedResponse() else {
+        let fetched = try? await fetcher.fetchResponse(for: queueId)
+        guard let response = fetched ?? fetcher.cachedResponse(for: queueId) else {
             let entry = VOETimelineEntry.error(String(localized: "widget.fetch_error"), queueName: queueName, use24h: use24h)
             return Timeline(entries: [entry], policy: .after(now.addingTimeInterval(15 * 60)))
         }
 
-        let timeline = fetcher.parse(response: response, queueId: queueId, now: now).timeline
+        let timeline = fetcher.parse(response: response, now: now).timeline
         if fetched != nil, !config.selectedQueue.isEmpty {
             // iOS rarely wakes the app, but it runs this every ~30 minutes. Without this,
             // notifications planned from an old schedule would fire after VOE changed it.
             // The app's queue, not this widget's: a widget may be set to a different one.
-            let appTimeline = fetcher.parse(response: response, queueId: config.selectedQueue, now: now).timeline
-            await NotificationScheduler.reschedule(timeline: appTimeline, config: config, now: now)
+            let appResponse: ScheduleResponse? = if config.selectedQueue == queueId {
+                response
+            } else {
+                (try? await fetcher.fetchResponse(for: config.selectedQueue)) ?? fetcher.cachedResponse(for: config.selectedQueue)
+            }
+            if let appResponse {
+                let appTimeline = fetcher.parse(response: appResponse, now: now).timeline
+                await NotificationScheduler.reschedule(timeline: appTimeline, config: config, now: now)
+            }
         }
 
         let dates = timeline.refreshDates(from: now, until: now.addingTimeInterval(Self.horizon))
         let entries = dates.map { date in
-            let result = fetcher.parse(response: response, queueId: queueId, now: date)
+            let result = fetcher.parse(response: response, now: date)
             let dayTimeline = result.timeline
             return VOETimelineEntry(
                 date: date,

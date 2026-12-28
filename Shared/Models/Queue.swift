@@ -1,8 +1,8 @@
 import Foundation
 
-/// A disconnection queue (group) identifier, e.g. GPV2.1.
+/// A disconnection queue (group) identifier, e.g. `2.1`.
 ///
-/// Vinnytsia region has 12 queues: GPV1.1 through GPV6.2.
+/// Vinnytsia region has 12 queues: `1.1` through `6.2`.
 public struct Queue: Identifiable, Hashable, Sendable {
     /// Queue number, e.g. `"2.1"`.
     public let id: String
@@ -11,14 +11,14 @@ public struct Queue: Identifiable, Hashable, Sendable {
         self.id = id
     }
 
-    /// API key used in the schedule data, e.g. `"GPV2.1"`.
-    public var gpvKey: String {
-        "GPV\(id)"
-    }
-
     /// Localized display name for the UI.
     public var displayName: String {
         String(localized: "settings.queue") + " \(id)"
+    }
+
+    /// Whether `id` is one of the 12 known Vinnytsia queues.
+    public static func isValid(_ id: String) -> Bool {
+        all.contains { $0.id == id }
     }
 
     /// All 12 available queues.

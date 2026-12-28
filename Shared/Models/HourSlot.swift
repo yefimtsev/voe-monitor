@@ -18,13 +18,14 @@ public struct HourSlot: Identifiable, Sendable, Equatable {
         self.secondHalf = secondHalf
     }
 
-    /// Builds a slot from the API status: `yes`, `no`, `first` (off first half), `second` (off second half).
-    public init(id: Int, apiStatus: String) {
-        let halves: (PowerStatus, PowerStatus) = switch apiStatus {
-        case "yes": (.on, .on)
-        case "no": (.off, .off)
-        case "first": (.off, .on)
-        case "second": (.on, .off)
+    /// Builds a slot from a Svitlobot slot code:
+    /// `0` (power on), `1` (off full hour), `2` (off first 30 min), `3` (off second 30 min).
+    public init(id: Int, slotCode: Int) {
+        let halves: (PowerStatus, PowerStatus) = switch slotCode {
+        case 0: (.on, .on)
+        case 1: (.off, .off)
+        case 2: (.off, .on)
+        case 3: (.on, .off)
         default: (.unknown, .unknown)
         }
         self.init(id: id, firstHalf: halves.0, secondHalf: halves.1)

@@ -2,10 +2,9 @@ import Foundation
 import Network
 import Observation
 
-/// Central data service: fetches the schedule, derives status and text, and schedules notifications.
+/// Central data service: fetches the selected queue's schedule, derives status and text, and schedules notifications.
 ///
 /// Refreshes every 10 minutes on success, with backoff on failure, and right away when the network comes back.
-/// Keeps the whole response (all queues), so switching queue re-parses locally instead of refetching.
 @MainActor
 @Observable
 final class ScheduleService {
@@ -28,8 +27,12 @@ final class ScheduleService {
     var config: AppConfig {
         didSet {
             ConfigManager.shared.save(config)
+            let queueChanged = oldValue.selectedQueue != config.selectedQueue
+            if queueChanged {
+                response = fetcher.cachedResponse(for: config.selectedQueue)
+            }
             apply()
-            if response == nil, oldValue.selectedQueue != config.selectedQueue {
+            if queueChanged {
                 Task { await fetch() }
             }
             Task { await rescheduleNotifications() }
@@ -50,6 +53,7 @@ final class ScheduleService {
 
     private let fetcher = ScheduleFetcher()
     private var response: ScheduleResponse?
+    private var inFlightQueue: String?
     private var timeline = OutageTimeline(days: [])
     private var lastFetchedAt: Date?
     private var retryCount = 0
@@ -64,7 +68,7 @@ final class ScheduleService {
 
     init() {
         config = ConfigManager.shared.load()
-        response = fetcher.cachedResponse()
+        response = fetcher.cachedResponse(for: config.selectedQueue)
         apply()
         startRefreshLoop()
         Task { await watchNetwork() }
@@ -82,25 +86,35 @@ final class ScheduleService {
 
     /// Fetch the latest schedule from GitHub and apply it.
     func fetch() async {
-        guard !isLoading else { return }
-        guard !config.selectedQueue.isEmpty else {
+        let requestedQueue = config.selectedQueue
+        guard !requestedQueue.isEmpty else {
             lastError = String(localized: "error.no_queue")
             return
         }
+        guard !(isLoading && inFlightQueue == requestedQueue) else { return }
 
         isLoading = true
-        defer { isLoading = false }
+        inFlightQueue = requestedQueue
+        defer {
+            if inFlightQueue == requestedQueue {
+                isLoading = false
+                inFlightQueue = nil
+            }
+        }
         lastError = nil
         nextRetryAt = nil
         fetchCount += 1
         lastFetchedAt = Date()
 
         do {
-            response = try await fetcher.fetchResponse()
+            let fetched = try await fetcher.fetchResponse(for: requestedQueue)
+            guard config.selectedQueue == requestedQueue else { return }
+            response = fetched
             retryCount = 0
             apply()
             await rescheduleNotifications()
         } catch {
+            guard config.selectedQueue == requestedQueue else { return }
             lastError = error.localizedDescription
             retryCount += 1
         }
@@ -150,19 +164,28 @@ final class ScheduleService {
 
     /// Re-parse for the current queue and moment. Cheap, so it also runs every minute and handles midnight.
     private func apply(now: Date = .now) {
-        guard let response else { return }
-        let result = fetcher.parse(response: response, queueId: config.selectedQueue, now: now)
         let locale = config.language.resolvedLocale
+        queue = config.selectedQueue.isEmpty
+            ? ""
+            : String(localized: "settings.queue", locale: locale) + " \(config.selectedQueue)"
 
+        guard let response, response.group == config.selectedQueue else {
+            todaySchedule = nil
+            tomorrowSchedule = nil
+            lastUpdated = nil
+            timeline = OutageTimeline(days: [])
+            currentStatus = .unknown
+            nextOutageText = ""
+            return
+        }
+
+        let result = fetcher.parse(response: response, now: now)
         todaySchedule = result.todaySchedule
         tomorrowSchedule = result.tomorrowSchedule
         lastUpdated = result.lastUpdated
         timeline = result.timeline
         currentStatus = timeline.status(at: now)
         nextOutageText = ScheduleText.nextEvent(timeline: timeline, now: now, use24h: config.use24HourTime, locale: locale)
-        queue = config.selectedQueue.isEmpty
-            ? ""
-            : String(localized: "settings.queue", locale: locale) + " \(config.selectedQueue)"
     }
 
     private func tickStatus() async {

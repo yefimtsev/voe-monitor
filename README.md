@@ -50,7 +50,7 @@ In settings you can also:
 
 ## Where the data comes from
 
-The schedule is fetched from a [community-maintained JSON file](https://github.com/vn-progr/gpv-voe-vinnytsia) that mirrors the official Вінницяобленерго outage data. It's updated every ~10 minutes by a separate project — this app just reads and displays it.
+The schedule is fetched from [Svitlobot's open timetables](https://github.com/Svitlobot-official/timetables) ([Світлобот](https://svitlobot.in.ua), CC BY 4.0), updated every ~10 minutes when the schedule changes. This app just reads and displays it.
 
 ## Building from source
 
@@ -84,4 +84,4 @@ MIT
 
 ## Acknowledgments
 
-Schedule data provided by the [vn-progr/gpv-voe-vinnytsia](https://github.com/vn-progr/gpv-voe-vinnytsia) project.
+Schedule data provided by [Світлобот](https://svitlobot.in.ua) via [Svitlobot-official/timetables](https://github.com/Svitlobot-official/timetables) (CC BY 4.0).
